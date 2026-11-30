@@ -128,9 +128,9 @@ export class CheckOutService {
       // Insertar el pago con ticket_id explícito dentro de la misma transacción
       const insertedRows = await manager.query(
         `
-        INSERT INTO payments (amount, payment_date, payment_method, user_id, ticket_id)
-        VALUES ($1, $2, $3, $4, $5)
-        RETURNING id, amount, payment_date, payment_method, user_id, ticket_id
+        INSERT INTO payments (amount, payment_date, payment_method, user_id, ticket_id, lot_id)
+        VALUES ($1, $2, $3, $4, $5, $6)
+        RETURNING id, amount, payment_date, payment_method, user_id, ticket_id, lot_id
         `,
         [
           paymentAmount,
@@ -138,6 +138,7 @@ export class CheckOutService {
           dto.paymentMethod,
           resolvedUserId,
           resolvedTicketId,
+          loadedTicket.lotId,
         ],
       );
 
@@ -147,7 +148,7 @@ export class CheckOutService {
 
       const immediatelyReadRows = await manager.query(
         `
-        SELECT id, amount, payment_date, payment_method, user_id, ticket_id
+        SELECT id, amount, payment_date, payment_method, user_id, ticket_id, lot_id
         FROM payments
         WHERE id = $1
         `,

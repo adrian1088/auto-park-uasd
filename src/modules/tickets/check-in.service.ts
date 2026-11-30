@@ -246,6 +246,7 @@ export class CheckInService {
         userId: resolvedUserId,
         spot,
         rate,
+        lotId: dto.parkingLotId,
         reservation: reservation ? { id: reservation.id } : null,
       });
 

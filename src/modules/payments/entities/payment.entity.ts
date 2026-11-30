@@ -3,6 +3,7 @@ import { Column, Entity, JoinColumn, ManyToOne, OneToOne } from 'typeorm';
 import { PaymentMethod } from '../enum/payment-method.enum';
 import { UserEntity } from '../../users/entities/users.entity';
 import { TicketEntity } from '../../tickets/entities/ticket.entity';
+import { ParkingLot } from '../../parking/entities/parking-lot.entity';
 
 @Entity({ name: 'payments', comment: 'Payments table' })
 export class Payment extends AuditEntity {
@@ -38,6 +39,16 @@ export class Payment extends AuditEntity {
     comment: 'User ID associated with the payment',
   })
   userId: number | null;
+
+  @Column({
+    type: 'int',
+    nullable: true,
+    comment: 'Lot ID associated with the payment',
+  })
+  lotId: number | null;
+  
+  @ManyToOne(() => ParkingLot, { nullable: true })
+  lot: ParkingLot | null;
 
   @ManyToOne(() => UserEntity, (user) => user.payments, { nullable: true })
   user: UserEntity | null;

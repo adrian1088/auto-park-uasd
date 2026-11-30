@@ -59,6 +59,12 @@ export class FilterPaymentDto {
   @IsOptional()
   @Type(() => Number)
   @IsInt()
+  lotId?: number;
+
+  @ApiPropertyOptional({ example: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
   ticketId?: number;
 
   @ApiPropertyOptional({ example: new Date() })

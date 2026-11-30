@@ -47,8 +47,9 @@ export class PaymentsController {
   @ApiResponseType(PaymentDto, {
     type: 'array',
   })
-  findAll(@Query() filter: FilterPaymentDto) {
-    return this.paymentsService.findAll(filter);
+  async findAll(@Query() filter: FilterPaymentDto): Promise<PaymentDto[]> {
+    const payments = await this.paymentsService.findAll(filter);
+    return PaymentDto.fromEntities(payments);
   }
 
   @Get('paginated')
@@ -73,8 +74,9 @@ export class PaymentsController {
   @ApiResponseType(PaymentDto, {
     type: 'single',
   })
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.paymentsService.findOne(id);
+  async findOne(@Param('id', ParseIntPipe) id: number): Promise<PaymentDto> {
+    const payment = await this.paymentsService.findOne(id);
+    return PaymentDto.fromEntity(payment);
   }
 
   @Patch(':id')

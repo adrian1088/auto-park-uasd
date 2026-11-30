@@ -34,6 +34,17 @@ export class CreatePaymentDto {
   amount: number;
 
   @ApiPropertyOptional({
+    type: Number,
+    minimum: 1,
+    example: 1,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  lotId?: number;
+
+  @ApiPropertyOptional({
     type: String,
     format: 'date-time',
     example: new Date().toISOString(),
