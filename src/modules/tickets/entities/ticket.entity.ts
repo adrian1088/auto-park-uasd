@@ -63,6 +63,9 @@ export class TicketEntity extends AuditEntity {
   @Column({ type: 'varchar', length: 20, comment: 'Vehicle plate number' })
   vehiclePlateNumber: string;
 
+  @Column({ type: 'int', comment: 'Parking lot ID', nullable: true })
+  lotId?: number;
+
   @ManyToOne(() => UserEntity, (user) => user.tickets)
   user: UserEntity | null;
 

@@ -21,11 +21,106 @@ export class GateService {
   private readonly logger = new Logger(GateService.name);
 
   private readonly defaultPlates = [
-    'A-312-XYZ',
-    'B-214-ABC',
-    'C-923-ZZZ',
-    'D-216-WWW',
-    'E-581-QQQ',
+    'L 671361',
+    'L 233288',
+    'L 776580',
+    'L 387449',
+    'L 872955',
+    'L 530894',
+    'L 673407',
+    'L 505596',
+    'L 137139',
+    'G 616132',
+    'G 904424',
+    'G 262788',
+    'G 558761',
+    'G 526261',
+    'G 721327',
+    'G 707168',
+    'I 109095',
+    'I 842685',
+    'I 640436',
+    'I 119089',
+    'I 462322',
+    'I 176106',
+    'I 807239',
+    'I 465166',
+    'I 674512',
+    'I 606371',
+    'I 776778',
+    'I 368939',
+    'I 124560',
+    'I 404053',
+    'A 312640',
+    'A 664812',
+    'A 167002',
+    'A 173202',
+    'A 175751',
+    'A 345709',
+    'A 207416',
+    'A 534865',
+    'A 419488',
+    'A 898876',
+    'A 434880',
+    'A 961440',
+    'A 333474',
+    'A 478513',
+    'A 977585',
+    'A 465489',
+    'A 569233',
+    'A 337198',
+    'A 457359',
+    'A 936887',
+    'A 217824',
+    'A 547066',
+    'A 870451',
+    'A 261120',
+    'A 278525',
+    'A 872508',
+    'A 417739',
+    'A 539687',
+    'A 721679',
+    'A 212759',
+    'A 926582',
+    'A 375322',
+    'A 699450',
+    'A 243289',
+    'A 598400',
+    'A 548055',
+    'A 448213',
+    'A 753274',
+    'A 796007',
+    'A 799851',
+    'A 715253',
+    'A 114935',
+    'L 553395',
+    'L 800690',
+    'L 764522',
+    'L 862220',
+    'I 893038',
+    'I 575557',
+    'I 395435',
+    'I 319037',
+    'I 184144',
+    'I 190246',
+    'A 367232',
+    'A 555760',
+    'A 304424',
+    'A 582870',
+    'A 448641',
+    'A 485848',
+    'A 856918',
+    'I 248501',
+    'I 646805',
+    'I 246795',
+    'I 593973',
+    'I 443431',
+    'I 391869',
+    'I 540854',
+    'I 653458',
+    'I 370816',
+    'I 360046',
+    'I 168577',
   ];
 
   constructor(
@@ -42,11 +137,17 @@ export class GateService {
       const response = error.getResponse();
       if (typeof response === 'string') return response;
       if (response && typeof response === 'object') {
-        const respObj = response as { message?: string | string[]; error?: string };
+        const respObj = response as {
+          message?: string | string[];
+          error?: string;
+        };
         if (Array.isArray(respObj.message)) {
           return respObj.message.join(', ');
         }
-        if (typeof respObj.message === 'string' && respObj.message.trim() !== '') {
+        if (
+          typeof respObj.message === 'string' &&
+          respObj.message.trim() !== ''
+        ) {
           return respObj.message;
         }
         if (typeof respObj.error === 'string' && respObj.error.trim() !== '') {
@@ -63,19 +164,28 @@ export class GateService {
         sqlMessage?: string;
         driverError?: { code?: string | number; message?: string };
       };
-      const dbCode = errWithCode.code ?? errWithCode.errno ?? errWithCode.driverError?.code;
+      const dbCode =
+        errWithCode.code ?? errWithCode.errno ?? errWithCode.driverError?.code;
       const baseMsg =
         errWithCode.sqlMessage ||
         errWithCode.driverError?.message ||
         error.message ||
         error.name;
-      return dbCode ? `[${context} | ${dbCode}] ${baseMsg}` : `[${context}] ${baseMsg}`;
+      return dbCode
+        ? `[${context} | ${dbCode}] ${baseMsg}`
+        : `[${context}] ${baseMsg}`;
     }
 
     if (typeof error === 'object' && error !== null) {
-      const obj = error as { message?: unknown; error?: unknown; code?: unknown };
+      const obj = error as {
+        message?: unknown;
+        error?: unknown;
+        code?: unknown;
+      };
       const msg = obj.message ?? obj.error ?? JSON.stringify(error);
-      return obj.code ? `[${context} | ${String(obj.code)}] ${String(msg)}` : `[${context}] ${String(msg)}`;
+      return obj.code
+        ? `[${context} | ${String(obj.code)}] ${String(msg)}`
+        : `[${context}] ${String(msg)}`;
     }
 
     return `[${context}] ${String(error ?? 'Error desconocido')}`;
@@ -143,7 +253,9 @@ export class GateService {
   }
 
   private async hasActiveTicket(plateNumber: string): Promise<boolean> {
-    const clean = String(plateNumber ?? '').trim().toUpperCase();
+    const clean = String(plateNumber ?? '')
+      .trim()
+      .toUpperCase();
     if (!clean) return false;
     const found = await this.ticketRepo.findOne({
       where: {
@@ -179,8 +291,11 @@ export class GateService {
   async processEntry(dto: GateEntryDto) {
     let validPlates: string[] = [];
     try {
-      const cleanPlate = String(dto.plateNumber ?? '').trim().toUpperCase();
-      const targetLotId = Number(dto.parkingLotId) > 0 ? Number(dto.parkingLotId) : 3;
+      const cleanPlate = String(dto.plateNumber ?? '')
+        .trim()
+        .toUpperCase();
+      const targetLotId =
+        Number(dto.parkingLotId) > 0 ? Number(dto.parkingLotId) : 3;
 
       await this.ensureLotHasFreeSpace(targetLotId);
 
@@ -240,7 +355,9 @@ export class GateService {
       if (ticket?.id) {
         try {
           if (typeof (this.ticketsService as any).findOne === 'function') {
-            const fullTicket = await (this.ticketsService as any).findOne(ticket.id);
+            const fullTicket = await (this.ticketsService as any).findOne(
+              ticket.id,
+            );
             if (fullTicket) {
               ticket = { ...ticket, ...fullTicket };
             }
@@ -286,7 +403,8 @@ export class GateService {
     } catch (error) {
       if (
         error instanceof BadRequestException &&
-        this.describeError(error, 'processEntry') === 'No hay matrículas disponibles' &&
+        this.describeError(error, 'processEntry') ===
+          'No hay matrículas disponibles' &&
         validPlates.length === 0
       ) {
         throw error;

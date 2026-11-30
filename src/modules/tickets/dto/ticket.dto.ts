@@ -5,7 +5,8 @@ import {
 } from '@nestjs/swagger';
 import { PaginationDto } from '../../../shared/dtos/pagination.dto';
 import { TicketStatus } from '../enum/ticket-status.enum';
-import { IsOptional, IsString } from 'class-validator';
+import { IsNumber, IsOptional, IsString } from 'class-validator';
+import { Type } from 'class-transformer';
 
 export class TicketSpaceDto {
   @ApiResponseProperty({ type: 'number', example: 6 })
@@ -74,6 +75,12 @@ export class TicketDto {
   parkingSpaceId: number | null;
 
   @ApiResponseProperty({
+    type: 'number',
+    example: 12,
+  })
+  lotId: number | null;
+
+  @ApiResponseProperty({
     type: 'string',
     example: 'A-06',
   })
@@ -92,6 +99,7 @@ export class TicketDto {
     dto.exitAt = ticket.exitAt;
     dto.status = ticket.status;
     dto.rateAmount = Number(ticket.rateAmount);
+    dto.lotId = ticket.lotId ?? null;
 
     const resolvedReservationId =
       ticket.reservation?.id ??
@@ -178,6 +186,12 @@ export class FilterTicketDto {
   @ApiPropertyOptional({ enum: TicketStatus })
   @IsOptional()
   status?: TicketStatus;
+
+  @ApiPropertyOptional({ type: 'number' })
+  @IsOptional()
+  @IsNumber()
+  @Type(() => Number)
+  lotId?: number;
 }
 
 export class FilterTicketPaginatedDto extends IntersectionType(

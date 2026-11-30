@@ -61,6 +61,7 @@ export class TicketsService {
     if (filter.code) where.code = filter.code;
     if (filter.fromDate) where.entranceAt = MoreThan(filter.fromDate);
     if (filter.toDate) where.entranceAt = LessThan(filter.toDate);
+    if (filter.lotId) where.lotId = filter.lotId;
 
     const tickets = await this.ticketsRepository.find({
       where,

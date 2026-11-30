@@ -61,6 +61,7 @@ export class PaymentsService {
       paymentMethod: dto.paymentMethod,
       ...(user ? { user: user as any } : {}),
       ticket: { id: Number(dto.ticketId) } as any,
+      lotId: dto.lotId ? Number(dto.lotId) : undefined,
     });
 
     const savedPayment = await this.paymentsRepository.save(payment);
@@ -107,13 +108,14 @@ export class PaymentsService {
 
   async findAll(filter: FilterPaymentDto): Promise<Payment[]> {
     const where: FindOptionsWhere<Payment> = {};
+    if (filter.lotId !== undefined) where.lotId = filter.lotId;
     if (filter.ticketId !== undefined) where.ticket = { id: filter.ticketId };
     if (filter.date !== undefined) where.paymentDate = filter.date;
     if (filter.method !== undefined) where.paymentMethod = filter.method;
 
     const payments = await this.paymentsRepository.find({
       where,
-      relations: { user: true, ticket: true },
+      relations: { user: true, ticket: { spot: true } },
       order: { id: 'DESC' },
     });
     return payments.map((payment) => this.toSafePayment(payment));
@@ -127,13 +129,14 @@ export class PaymentsService {
     const skip = (page - 1) * limit;
 
     const where: FindOptionsWhere<Payment> = {};
+    if (filter.lotId !== undefined) where.lotId = filter.lotId;
     if (filter.ticketId !== undefined) where.ticket = { id: filter.ticketId };
     if (filter.date !== undefined) where.paymentDate = filter.date;
     if (filter.method !== undefined) where.paymentMethod = filter.method;
 
     const [data, total] = await this.paymentsRepository.findAndCount({
       where,
-      relations: { user: true, ticket: true },
+      relations: { user: true, ticket: { spot: true } },
       order: { id: 'DESC' },
       skip,
       take: limit,
