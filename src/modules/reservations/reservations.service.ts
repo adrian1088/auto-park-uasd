@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -19,12 +20,7 @@ import { UpdateReservationDto } from './dto/update-reservation.dto';
 import { ReservationEntity } from './entities/reservation.entity';
 import { CurrentUserType } from '../../shared/decorator/current-user.decorator';
 import { MailService } from '../mail/mail.service';
-
-export enum UserRole {
-  ADMIN = 'admin',
-  USER = 'user',
-  OPERATOR = 'operator',
-}
+import { UserRole } from '../users/enums/users-role.enum';
 
 const PRIMICIA_MINUTES = 25;
 const PAST_DATE_TOLERANCE_MS = 60 * 1000;
@@ -42,6 +38,7 @@ export class ReservationsService {
     dto: CreateReservationDto,
     currentUser: CurrentUserType,
   ): Promise<ReservationEntity> {
+    this.reservationScope(currentUser);
     const isStaff = this.isStaffRole(currentUser?.role);
     const { recipientName, recipientEmail } = await this.resolveRecipient(
       dto as CreateReservationDto & { clientName?: string; clientEmail?: string },
@@ -93,7 +90,7 @@ export class ReservationsService {
       return saved.id;
     });
 
-    const created = await this.findOne(reservationId);
+    const created = await this.findOne(reservationId, currentUser);
     const emailToSend = created.guestEmail || recipientEmail;
 
     // Si falla el envío del correo con el QR, revierte la reserva creada
@@ -106,18 +103,23 @@ export class ReservationsService {
           created,
         );
       } catch (mailError) {
-        await this.remove(reservationId);
+        await this.remove(reservationId, currentUser);
         throw mailError;
       }
     }
 
-    return this.findOne(reservationId);
+    return this.findOne(reservationId, currentUser);
   }
 
-  async findPaginated({ skip = 0, take = 10 }: { skip?: number; take?: number }) {
+  async findPaginated(
+    { skip = 0, take = 10 }: { skip?: number; take?: number },
+    currentUser: CurrentUserType,
+  ) {
+    const where = this.reservationScope(currentUser);
     await this.releaseExpiredReservations();
 
     const [reservations, total] = await this.reservationsRepository.findAndCount({
+      where,
       relations: { user: true, parkingSpace: { floor: { lot: true } } },
       order: { startTime: 'ASC', id: 'DESC' },
       skip,
@@ -136,11 +138,12 @@ export class ReservationsService {
     };
   }
 
-  async findOne(id: number): Promise<ReservationEntity> {
+  async findOne(id: number, currentUser: CurrentUserType): Promise<ReservationEntity> {
+    const scope = this.reservationScope(currentUser);
     await this.releaseExpiredReservations();
 
     const reservation = await this.reservationsRepository.findOne({
-      where: { id },
+      where: { id, ...scope },
       relations: { user: true, parkingSpace: { floor: { lot: true } } },
     });
     if (!reservation) throw new NotFoundException('Reserva no encontrada');
@@ -163,10 +166,11 @@ export class ReservationsService {
     dto: UpdateReservationDto,
     currentUser: CurrentUserType,
   ): Promise<ReservationEntity> {
+    const scope = this.reservationScope(currentUser);
     await this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(ReservationEntity);
       const reservation = await repo.findOne({
-        where: { id },
+        where: { id, ...scope },
         lock: { mode: 'pessimistic_write' },
       });
       if (!reservation) throw new NotFoundException('Reserva no encontrada');
@@ -226,9 +230,6 @@ export class ReservationsService {
       reservation.startTime = startTime;
       reservation.endTime = endTime;
       reservation.parkingSpaceId = parkingSpace.id;
-      reservation.userId = this.isStaffRole(currentUser?.role)
-        ? current.userId
-        : (currentUser.id ?? current.userId);
       reservation.vehiclePlateNumber = vehicle ? vehicle.plateNumber : normalizedPlate;
 
       await repo.save(reservation);
@@ -240,14 +241,15 @@ export class ReservationsService {
       await this.setSpaceStatus(manager, parkingSpace.id, ParkingSpaceStatus.RESERVED);
     });
 
-    return this.findOne(id);
+    return this.findOne(id, currentUser);
   }
 
-  async remove(id: number): Promise<void> {
+  async remove(id: number, currentUser: CurrentUserType): Promise<void> {
+    const scope = this.reservationScope(currentUser);
     await this.dataSource.transaction(async (manager) => {
       const repo = manager.getRepository(ReservationEntity);
       const reservation = await repo.findOne({
-        where: { id },
+        where: { id, ...scope },
         lock: { mode: 'pessimistic_write' },
       });
       if (!reservation) throw new NotFoundException('Reserva no encontrada');
@@ -263,12 +265,13 @@ export class ReservationsService {
     });
   }
 
-  async validateByQrCode(rawCode: string) {
+  async validateByQrCode(rawCode: string, currentUser: CurrentUserType) {
+    const scope = this.reservationScope(currentUser);
     const code = String(rawCode ?? '').trim();
     if (!code) throw new BadRequestException('Debes proporcionar un código QR.');
 
     const reservation = await this.reservationsRepository.findOne({
-      where: { qrCode: code },
+      where: { qrCode: code, ...scope },
       relations: { parkingSpace: { floor: { lot: true } } },
     });
     if (!reservation) {
@@ -418,8 +421,16 @@ export class ReservationsService {
   }
 
   private isStaffRole(role?: unknown): boolean {
-    const normalized = String(role || '').toLowerCase();
-    return normalized === UserRole.ADMIN || normalized === UserRole.OPERATOR;
+    return role === UserRole.ADMIN || role === UserRole.OPERATOR;
+  }
+
+  private reservationScope(currentUser: CurrentUserType): { userId?: number } {
+    if (!currentUser /* || !Number.isInteger(currentUser.id) || currentUser.id < 1 */) {
+      throw new ForbiddenException('Usuario no autorizado');
+    }
+    if (this.isStaffRole(currentUser.role)) return {};
+    if (currentUser.role === UserRole.USER) return { userId: currentUser.id };
+    throw new ForbiddenException('Rol no autorizado');
   }
 
   private async findUserById(id: number): Promise<UserEntity> {
@@ -550,6 +561,7 @@ export class ReservationsService {
     name: string,
     reservation: ReservationEntity,
   ) {
+    console.log("🚀 ~ ReservationsService ~ sendReservationQrEmail ~ reservation:", reservation)
     try {
       const qrBuffer = await QRCode.toBuffer(reservation.qrCode);
       await this.mailService.sendReservationEmail({
@@ -560,8 +572,9 @@ export class ReservationsService {
           endTime: new Date(reservation.endTime).toLocaleString(),
           url: 'reservations',
           hash: reservation.qrCode,
-          parkingSpace: 'Espacio Dinámico al Llegar',
+          parkingSpace: reservation.parkingSpace?.spaceNumber,
           qrBuffer,
+          reservationCode: reservation.qrCode,
         },
       });
       await this.reservationsRepository.update(reservationId, { emailSent: true });

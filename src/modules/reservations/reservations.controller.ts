@@ -61,12 +61,13 @@ export class ReservationsController {
   })
   async findPaginated(
     @Query() filter: FilterReservationPaginatedDto,
+    @CurrentUser() currentUser: CurrentUserType,
   ): Promise<ResponsePaginatedDto<ReservationDto>> {
     const { page, limit } = filter;
-    const { data, total } = await this.reservationsService.findPaginated({
-      skip: (page - 1) * limit,
-      take: limit,
-    });
+    const { data, total } = await this.reservationsService.findPaginated(
+      { skip: (page - 1) * limit, take: limit },
+      currentUser,
+    );
 
     const mappedData = data.map((item) => this.mapReservationDto(item));
 
@@ -80,8 +81,11 @@ export class ReservationsController {
 
   @Get(':id')
   @ApiResponseType(ReservationDto)
-  async findOne(@Param('id', ParseIntPipe) id: number): Promise<ReservationDto> {
-    const result = await this.reservationsService.findOne(id);
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() currentUser: CurrentUserType,
+  ): Promise<ReservationDto> {
+    const result = await this.reservationsService.findOne(id, currentUser);
     return this.mapReservationDto(result);
   }
 
@@ -101,34 +105,19 @@ export class ReservationsController {
   }
 
   @Delete(':id')
-  async remove(@Param('id', ParseIntPipe) id: number) {
-    await this.reservationsService.remove(id);
+  async remove(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() currentUser: CurrentUserType,
+  ) {
+    await this.reservationsService.remove(id, currentUser);
   }
 
   @Post('validate-qr')
-  async validateQr(@Body('code') code: string) {
-    return this.reservationsService.validateByQrCode(code);
-  }
-
-  @Post('send-mail')
-  async sendMail(
-    @Body() createReservationDto: CreateReservationDto,
+  async validateQr(
+    @Body('code') code: string,
     @CurrentUser() currentUser: CurrentUserType,
   ) {
-    const qrCodeToken = `RES-QR-${crypto.randomUUID()}`;
-    const qrBuffer = await QRCode.toBuffer(qrCodeToken);
-    await this.mailService.sendReservationEmail({
-      to: currentUser.email,
-      data: {
-        name: currentUser.name,
-        startTime: createReservationDto.startTime,
-        endTime: createReservationDto.endTime,
-        url: 'reservation',
-        hash: qrCodeToken,
-        parkingSpace: 'Piso 1, espacio A-05',
-        qrBuffer,
-      },
-    });
+    return this.reservationsService.validateByQrCode(code, currentUser);
   }
 
   // Conserva hasTicket y status calculados por el servicio al transformar con ReservationDto
