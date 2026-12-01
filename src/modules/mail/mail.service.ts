@@ -152,6 +152,7 @@ export class MailService {
       hash: string;
       parkingSpace: string;
       qrBuffer: Buffer;
+      reservationCode: string;
     }>,
   ): Promise<void> {
     const config = this.configService.getOrThrow<AppConfigType>('app', {
@@ -178,6 +179,7 @@ export class MailService {
         url: `${config.frontendDomain}/${mailData.data.url}`,
         hash: mailData.data.hash,
         parkingSpace: mailData.data.parkingSpace,
+        reservationCode: mailData.data.reservationCode,
       },
       attachments: [
         {
